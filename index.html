@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#11142b">
+<title>¡Viste al Moro Fronterizo!</title>
+<style>
+:root{--gold:#ffd43b;--red:#e63c35;--navy:#17264d;--cream:#fff0c2;--ink:#11142b}
+*{box-sizing:border-box}
+body{margin:0;background:#101329;color:#fff;font-family:ui-monospace,Consolas,monospace;image-rendering:pixelated}
+button{font:inherit;cursor:pointer}
+.game{max-width:1100px;margin:auto;padding:12px}
+.hud{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px}
+.panel{background:#050711;border:3px solid #7185c9;box-shadow:0 4px 0 #070914;padding:9px;text-align:center}
+.panel small{display:block;color:var(--gold);font-weight:bold;font-size:12px}
+.panel strong{font-size:clamp(18px,4vw,27px);color:#fff}
+h1{margin:10px 0 12px;text-align:center;color:var(--gold);font-size:clamp(20px,5vw,36px);text-shadow:3px 3px #a32825,5px 5px #000;letter-spacing:1px}
+.scene{position:relative;display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:10px;align-items:stretch;background:linear-gradient(#1b3970 0 42%,#c88c61 42% 46%,#82719a 46% 100%);border:4px solid #e6b44d;padding:12px;min-height:360px;overflow:hidden}
+.scene:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 58px,#ffffff0b 59px 60px);pointer-events:none}
+.queue,.wardrobe,.dressing{position:relative;z-index:1;background:#101329d9;border:3px solid #e6b44d;padding:9px;min-width:0}
+.section-title{color:var(--gold);font-size:13px;text-align:center;margin:0 0 8px}
+.queue-list{display:flex;flex-direction:column;gap:8px}
+.person{display:flex;align-items:center;gap:7px;background:#28365f;padding:6px;border:2px solid #7585b8;font-size:12px}
+.person .head{font-size:24px}
+.person.current{border-color:var(--gold);background:#574523}
+.person.done{opacity:.45}
+.dressing{display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+.customer-name{color:#fff;font-size:12px;text-align:center}
+canvas{width:min(100%,240px);height:auto;max-height:255px;image-rendering:pixelated;background:#6c83a5;border:3px solid #f6d46b}
+.progress{width:100%;height:13px;background:#333;border:2px solid #fff;margin:7px 0}
+.progress>div{height:100%;width:0;background:#55df76;transition:width .2s}
+.status{min-height:34px;text-align:center;color:#fff4b8;font-size:12px;line-height:1.4}
+.wardrobe-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.cloth{background:#26345b;border:2px solid #8da1d8;color:white;padding:8px 4px;min-height:67px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px}
+.cloth .emoji{font-size:25px;line-height:1.1}
+.cloth:active{transform:translateY(2px)}
+.cloth.used{opacity:.35;filter:grayscale(1);pointer-events:none;border-style:dashed}
+.cloth.next{border-color:var(--gold);box-shadow:0 0 0 2px #ffdf57}
+.controls{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:12px 0}
+.action{background:var(--gold);color:#241b00;border:3px solid #fff0a5;padding:11px 16px;font-weight:900;box-shadow:0 4px #946b10}
+.action.secondary{background:#27345f;color:white;border-color:#8394c8;box-shadow:0 4px #11172d}
+.action:disabled{opacity:.4;cursor:not-allowed}
+.help{text-align:center;color:#c8d0f0;font-size:12px;line-height:1.5;margin:10px auto;max-width:750px}
+.overlay{position:fixed;inset:0;background:#080b1beF;display:flex;align-items:center;justify-content:center;padding:18px;z-index:5}
+.modal{max-width:500px;width:100%;background:#17264d;border:4px solid var(--gold);box-shadow:8px 8px #000;padding:22px;text-align:center}
+.modal h2{color:var(--gold);font-size:clamp(23px,6vw,34px);margin:5px 0 12px}
+.modal p{line-height:1.6;font-size:14px}
+.modal .action{margin-top:10px}
+.hidden{display:none!important}
+.footer{text-align:center;color:#8794bd;font-size:10px;margin:12px}
+@media(max-width:720px){
+ .scene{grid-template-columns:1fr 1fr;min-height:0}
+ .dressing{grid-column:1/-1;grid-row:1}
+ .queue{grid-column:1}
+ .wardrobe{grid-column:2}
+ .queue-list{gap:5px}
+ .person{padding:4px;font-size:10px}
+ .cloth{min-height:60px}
+ canvas{max-height:210px;width:190px}
+}
+</style>
+</head>
+<body>
+<div class="game">
+  <h1>★ ¡VISTE AL MORO FRONTERIZO! ★</h1>
+  <div class="hud">
+    <div class="panel"><small>PUNTOS</small><strong id="score">000000</strong></div>
+    <div class="panel"><small>TIEMPO</small><strong id="time">90</strong></div>
+    <div class="panel"><small>VESTIDOS</small><strong id="served">0 / 5</strong></div>
+  </div>
+
+  <main class="scene">
+    <section class="queue">
+      <h3 class="section-title">COLA DE ESPERA</h3>
+      <div class="queue-list" id="queue"></div>
+    </section>
+    <section class="dressing">
+      <div class="customer-name" id="customerName">CLIENTE 1: ¡A VESTIRSE!</div>
+      <canvas id="person" width="180" height="250" aria-label="Personaje que hay que vestir"></canvas>
+      <div class="progress"><div id="progressBar"></div></div>
+      <div class="status" id="status">Coge las prendas del armario.</div>
+    </section>
+    <section class="wardrobe">
+      <h3 class="section-title">ARMARIO DE PRENDAS</h3>
+      <div class="wardrobe-grid" id="wardrobe"></div>
+    </section>
+  </main>
+  <div class="controls">
+    <button class="action" id="serve" disabled>✓ SERVIR AL MORO</button>
+    <button class="action secondary" id="sound">♫ SONIDO: OFF</button>
+    <button class="action secondary" id="restart">↻ REINICIAR</button>
+  </div>
+  <p class="help">Selecciona las ocho prendas para completar el traje. Cuando esté listo, pulsa «SERVIR AL MORO» para que se marche y entre el siguiente. ¡No hagas esperar a la fila!</p>
+  <div class="footer">PETRER ARCADE • EDICIÓN MOROS FRONTERIZOS</div>
+</div>
+
+<div class="overlay" id="intro">
+  <div class="modal">
+    <h2>¡VISTE AL MORO!</h2>
+    <p>La fila está creciendo y la fiesta está a punto de empezar.<br><br>Viste a los cinco clientes con su traje de Moro Fronterizo antes de que se agote el tiempo.</p>
+    <p><b>8 prendas por persona · 90 segundos · ¡A toda velocidad!</b></p>
+    <button class="action" id="start">▶ EMPEZAR PARTIDA</button>
+  </div>
+</div>
+<div class="overlay hidden" id="end">
+  <div class="modal">
+    <h2 id="endTitle">¡PARTIDA TERMINADA!</h2>
+    <p id="endText"></p>
+    <button class="action" id="playAgain">↻ JUGAR OTRA VEZ</button>
+  </div>
+</div>
+
+<script>
+const pieces = [
+ {id:"pants",name:"Bombachos amarillos",icon:"🟡",short:"PANTALÓN"},
+ {id:"shirt",name:"Camisa roja",icon:"👕",short:"CAMISA"},
+ {id:"vest",name:"Chaleco azul marino",icon:"🦺",short:"CHALECO"},
+ {id:"sash",name:"Fajín negro",icon:"➖",short:"FAJÍN"},
+ {id:"socks",name:"Calcetines",icon:"🧦",short:"CALCETINES"},
+ {id:"shoes",name:"Zapatos",icon:"👞",short:"ZAPATOS"},
+ {id:"fez",name:"Fez amarillo",icon:"🎩",short:"FEZ"},
+ {id:"badge",name:"Chapa",icon:"🏅",short:"CHAPA"}
+];
+const names=["Abderramán","Alí","Mustafá","Yasmina","Ben Yusuf"];
+let customer=0,score=0,time=90,served=0,remaining=[],timer=null,playing=false,soundOn=false,audioCtx=null,melodyTimer=null;
+const $=id=>document.getElementById(id);
+const canvas=$("person"),ctx=canvas.getContext("2d");
+ctx.imageSmoothingEnabled=false;
+
+function draw(){
+ ctx.clearRect(0,0,180,250);
+ // background / floor
+ ctx.fillStyle="#91a8c6";ctx.fillRect(0,0,180,250);
+ ctx.fillStyle="#6b7897";for(let x=0;x<180;x+=18)ctx.fillRect(x,220,1,30);
+ ctx.fillStyle="#e9c56a";ctx.fillRect(0,218,180,4);
+ // shadow
+ ctx.fillStyle="#35415b";ctx.fillRect(48,218,85,8);
+ // legs / trousers
+ if(remaining.includes("pants")){
+   ctx.fillStyle="#e8b900";ctx.fillRect(54,128,34,72);ctx.fillRect(94,128,34,72);
+   ctx.fillRect(48,188,42,18);ctx.fillRect(88,188,42,18);
+   ctx.fillStyle="#ffdf4a";ctx.fillRect(59,134,5,50);ctx.fillRect(100,134,5,50);
+ } else {ctx.fillStyle="#e6a77c";ctx.fillRect(59,130,25,78);ctx.fillRect(98,130,25,78);}
+ // socks
+ if(remaining.includes("socks")){ctx.fillStyle="#fff";ctx.fillRect(59,197,25,15);ctx.fillRect(98,197,25,15);}
+ // shoes
+ if(remaining.includes("shoes")){ctx.fillStyle="#171821";ctx.fillRect(52,208,38,12);ctx.fillRect(92,208,39,12);ctx.fillStyle="#d6b64e";ctx.fillRect(68,210,8,3);ctx.fillRect(108,210,8,3);}
+ // shirt and arms
+ ctx.fillStyle=remaining.includes("shirt")?"#d92f2c":"#e6a77c";
+ ctx.fillRect(55,74,72,65);ctx.fillRect(39,82,18,65);ctx.fillRect(126,82,18,65);
+ ctx.fillStyle="#f1b58b";ctx.fillRect(39,139,18,13);ctx.fillRect(126,139,18,13);
+ // neck/head
+ ctx.fillStyle="#e6a77c";ctx.fillRect(79,60,25,20);
+ ctx.fillStyle="#f0bb91";ctx.fillRect(65,20,54,49);
+ ctx.fillStyle="#38251f";ctx.fillRect(63,15,58,18);ctx.fillRect(60,25,8,25);
+ // eyes
+ ctx.fillStyle="#211a18";ctx.fillRect(77,39,5,6);ctx.fillRect(103,39,5,6);
+ ctx.fillStyle="#8d352b";ctx.fillRect(87,57,15,3);
+ // vest
+ if(remaining.includes("vest")){
+   ctx.fillStyle="#17264d";ctx.fillRect(54,75,25,58);ctx.fillRect(103,75,25,58);
+   ctx.fillStyle="#e8bd54";ctx.fillRect(76,75,4,58);ctx.fillRect(103,75,4,58);
+   for(let y=83;y<127;y+=10){ctx.fillRect(58,y,4,3);ctx.fillRect(117,y,4,3);}
+ }
+ // sash
+ if(remaining.includes("sash")){ctx.fillStyle="#151515";ctx.fillRect(53,128,76,12);ctx.fillRect(112,137,12,30);}
+ // fez
+ if(remaining.includes("fez")){ctx.fillStyle="#f0c400";ctx.fillRect(70,5,46,16);ctx.fillRect(76,0,35,8);ctx.fillStyle="#171717";ctx.fillRect(111,7,3,17);ctx.fillRect(108,21,8,5);}
+ // badge
+ if(remaining.includes("badge")){ctx.fillStyle="#f5d44e";ctx.fillRect(111,88,12,12);ctx.fillStyle="#b52d29";ctx.fillRect(114,91,6,6);}
+ // labels
+ ctx.fillStyle="#fff";ctx.font="8px monospace";ctx.fillText("PETRER",69,241);
+}
+function renderWardrobe(){
+ const w=$("wardrobe");w.innerHTML="";
+ pieces.forEach(p=>{
+   const b=document.createElement("button");b.className="cloth"+(remaining.includes(p.id)?" used":"");
+   b.innerHTML=`<span class="emoji">${p.icon}</span><span>${p.short}</span>`;
+   b.title=p.name;b.disabled=remaining.includes(p.id)||!playing;
+   b.addEventListener("click",()=>addPiece(p));
+   w.appendChild(b);
+ });
+}
+function renderQueue(){
+ const q=$("queue");q.innerHTML="";
+ for(let i=customer;i<5;i++){
+  const d=document.createElement("div");d.className="person"+(i===customer?" current":"");
+  d.innerHTML=`<span class="head">${i===customer?"🧍":"👤"}</span><span>${names[i]||"Moro"}<br>${i===customer?"EN TURNO":"ESPERANDO"}</span>`;
+  q.appendChild(d);
+ }
+}
+function update(){
+ $("score").textContent=String(score).padStart(6,"0");
+ $("time").textContent=time;
+ $("served").textContent=`${served} / 5`;
+ $("progressBar").style.width=(remaining.length/8*100)+"%";
+ $("serve").disabled=remaining.length!==8||!playing;
+ $("customerName").textContent=customer<5?`CLIENTE ${customer+1}: ${names[customer]}`:"¡TODOS VESTIDOS!";
+ draw();renderWardrobe();renderQueue();
+}
+function addPiece(p){
+ if(!playing||remaining.includes(p.id))return;
+ remaining.push(p.id);score+=100;playTone(540,0.07);
+ $("status").textContent=`¡Bien! ${p.name} colocado. ${8-remaining.length} prendas pendientes.`;
+ if(remaining.length===8){$("status").textContent="¡TRAJE COMPLETO! Pulsa SERVIR AL MORO.";score+=250;playTone(800,.12);}
+ update();
+}
+function serve(){
+ if(remaining.length!==8||!playing)return;
+ served++;score+=500;playTone(900,.16);
+ customer++;remaining=[];
+ if(customer>=5){finish(true);return;}
+ $("status").textContent="¡Siguiente! Que no se acumule la cola.";
+ update();
+}
+function playTone(freq,duration){
+ if(!soundOn)return;
+ try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="square";o.frequency.value=freq;g.gain.value=.045;o.connect(g);g.connect(audioCtx.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);o.stop(audioCtx.currentTime+duration);}catch(e){}
+}
+function startMusic(){
+ if(!soundOn)return;
+ const notes=[392,494,587,494,440,523,659,523];
+ let i=0;clearInterval(melodyTimer);melodyTimer=setInterval(()=>{playTone(notes[i++%notes.length],.09)},190);
+}
+function stopMusic(){clearInterval(melodyTimer);}
+function start(){
+ $("intro").classList.add("hidden");$("end").classList.add("hidden");
+ clearInterval(timer);stopMusic();customer=0;score=0;time=90;served=0;remaining=[];playing=true;
+ $("status").textContent="¡Vamos! Coge las prendas del armario.";
+ update();startMusic();
+ timer=setInterval(()=>{if(!playing)return;time--;update();if(time<=0)finish(false);},1000);
+}
+function finish(won){
+ playing=false;clearInterval(timer);stopMusic();
+ $("endTitle").textContent=won?"¡PETRER ESTÁ PREPARADO!":"¡SE ACABÓ EL TIEMPO!";
+ $("endText").innerHTML=won?`Has vestido a los cinco Moros Fronterizos.<br><b>Puntuación: ${score}</b><br>¡Que empiece la fiesta!`:`Has vestido a ${served} de 5 personas.<br><b>Puntuación: ${score}</b><br>¡La próxima vez tendrás que ser más rápido!`;
+ $("end").classList.remove("hidden");update();
+}
+$("serve").addEventListener("click",serve);
+$("start").addEventListener("click",start);
+$("restart").addEventListener("click",()=>{$("intro").classList.remove("hidden");playing=false;clearInterval(timer);stopMusic();});
+$("playAgain").addEventListener("click",start);
+$("sound").addEventListener("click",()=>{
+ soundOn=!soundOn;$("sound").textContent=`♫ SONIDO: ${soundOn?"ON":"OFF"}`;
+ if(soundOn&&playing)startMusic();else stopMusic();
+});
+remaining=[];draw();renderWardrobe();renderQueue();update();
+</script>
+</body>
+</html>
